@@ -179,6 +179,60 @@ export async function generateIntermediateSigned(
   }
 }
 
+export async function generateLeafSigned(
+  subject: SubjectOptions,
+  parentPrivateKeyPem: string,
+  parentCertificatePem: string,
+  days: number = 825,
+): Promise<GeneratedCert> {
+  const workDir = await mkdtemp(join(tmpdir(), "leaf-"));
+  const keyPath = join(workDir, "leaf.key.pem");
+  const csrPath = join(workDir, "leaf.csr.pem");
+  const certPath = join(workDir, "leaf.cert.pem");
+  const parentKeyPath = join(workDir, "parent.key.pem");
+  const parentCertPath = join(workDir, "parent.cert.pem");
+  const extPath = join(workDir, "usr_cert_ext.cnf");
+  try {
+    const subj = buildSubject(subject);
+
+    await Promise.all([
+      writeFile(parentKeyPath, parentPrivateKeyPem, "utf8"),
+      writeFile(parentCertPath, parentCertificatePem, "utf8"),
+    ]);
+
+    // Generate key and CSR for leaf
+    await exec(`openssl genrsa -out "${keyPath}" 2048`);
+    await exec(
+      `openssl req -new -key "${keyPath}" -subj "${subj}" -out "${csrPath}"`,
+    );
+
+    // v3 user certificate extensions (end-entity, not a CA)
+    const extContent = [
+      "[ usr_cert ]",
+      "basicConstraints = critical, CA:false",
+      "keyUsage = critical, digitalSignature, keyEncipherment",
+      "extendedKeyUsage = serverAuth, clientAuth",
+      "subjectKeyIdentifier = hash",
+      "authorityKeyIdentifier = keyid,issuer",
+    ].join("\n");
+    await writeFile(extPath, extContent, "utf8");
+
+    // Sign CSR with parent cert using usr_cert extensions
+    await exec(
+      `openssl x509 -req -in "${csrPath}" -CA "${parentCertPath}" -CAkey "${parentKeyPath}" -CAcreateserial -out "${certPath}" -days ${days} -sha256 -extfile "${extPath}" -extensions usr_cert`,
+    );
+
+    const [privateKeyPem, certificatePem] = await Promise.all([
+      readFile(keyPath, "utf8"),
+      readFile(certPath, "utf8"),
+    ]);
+
+    return { privateKeyPem, certificatePem };
+  } finally {
+    await rm(workDir, { recursive: true, force: true });
+  }
+}
+
 export async function derCertToPem(derBytes: Uint8Array): Promise<string> {
   const workDir = await mkdtemp(join(tmpdir(), "der2pem-"));
   const derPath = join(workDir, "cert.der");
@@ -188,6 +242,64 @@ export async function derCertToPem(derBytes: Uint8Array): Promise<string> {
     await exec(`openssl x509 -inform DER -in "${derPath}" -out "${pemPath}"`);
     const pem = await readFile(pemPath, "utf8");
     return pem;
+  } finally {
+    await rm(workDir, { recursive: true, force: true });
+  }
+}
+
+export interface ValidityWindow {
+  notBefore?: Date;
+  notAfter?: Date;
+}
+
+export async function readValidity(pem: string): Promise<ValidityWindow> {
+  const workDir = await mkdtemp(join(tmpdir(), "x509-"));
+  const certPath = join(workDir, "cert.pem");
+  try {
+    await writeFile(certPath, pem, "utf8");
+    const { stdout } = await exec(
+      `openssl x509 -in "${certPath}" -noout -dates`,
+    );
+    // Output lines like: notBefore=Sep 15 10:00:00 2025 GMT
+    const out = stdout.toString();
+    const nbMatch = out.match(/notBefore=(.*)/);
+    const naMatch = out.match(/notAfter=(.*)/);
+    const result: ValidityWindow = {};
+    if (nbMatch?.[1]) result.notBefore = new Date(nbMatch[1].trim());
+    if (naMatch?.[1]) result.notAfter = new Date(naMatch[1].trim());
+    return result;
+  } finally {
+    await rm(workDir, { recursive: true, force: true });
+  }
+}
+
+export interface VerifyResult {
+  ok: boolean;
+  output: string;
+}
+
+export async function verifyCertificateWithCA(
+  certPem: string,
+  caBundlePem: string,
+): Promise<VerifyResult> {
+  const workDir = await mkdtemp(join(tmpdir(), "verify-"));
+  const certPath = join(workDir, "cert.pem");
+  const caPath = join(workDir, "ca.pem");
+  try {
+    await writeFile(certPath, certPem, "utf8");
+    await writeFile(caPath, caBundlePem, "utf8");
+    try {
+      const { stdout } = await exec(
+        `openssl verify -CAfile "${caPath}" "${certPath}"`,
+      );
+      return {
+        ok: stdout.toString().includes(": OK"),
+        output: stdout.toString(),
+      };
+    } catch (e: any) {
+      const msg = (e?.stdout || e?.stderr || e?.message || "").toString();
+      return { ok: false, output: msg };
+    }
   } finally {
     await rm(workDir, { recursive: true, force: true });
   }
