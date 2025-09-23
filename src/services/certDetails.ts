@@ -147,8 +147,16 @@ function parseX509Text(text: string): ParsedDetails {
     // Authority Key Identifier
     if (line.includes("X509v3 Authority Key Identifier:")) {
       const nextLine = lines[i + 1]?.trim();
-      if (nextLine && nextLine.includes("keyid:")) {
-        details.authorityKeyIdentifier = nextLine.replace("keyid:", "").trim();
+      if (nextLine) {
+        // Handle both "keyid:XX:XX:XX" and direct "XX:XX:XX" formats
+        if (nextLine.includes("keyid:")) {
+          details.authorityKeyIdentifier = nextLine
+            .replace("keyid:", "")
+            .trim();
+        } else if (nextLine.match(/^[A-F0-9:]+$/i)) {
+          // Direct hex format like "F3:F3:EC:AA:76:FF:9F:52:90:5A:ED:3C:F4:65:DD:40:55:AB:A2:A3"
+          details.authorityKeyIdentifier = nextLine;
+        }
       }
     }
 

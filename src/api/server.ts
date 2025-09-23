@@ -5,6 +5,7 @@ import { runGenerateIntermediate } from "../commands/generateIntermediateCert.js
 import { runGenerateLeaf } from "../commands/generateLeafCert.js";
 import { runCheckCertificate } from "../commands/checkCertificate.js";
 import { getCertificateDetailsAsJson } from "../commands/showCertificate.js";
+import { extractPrivateKeyFromCertificateSecret } from "../services/certificatePrivateKey.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -29,7 +30,6 @@ app.post("/api/certificates/root", async (req, res) => {
       st,
       c,
       days = 3650,
-      asCertificate = false,
       pfxPassword = "",
     } = req.body;
 
@@ -49,7 +49,6 @@ app.post("/api/certificates/root", async (req, res) => {
       st,
       c,
       days,
-      asCertificate,
       pfxPassword,
     });
 
@@ -85,7 +84,6 @@ app.post("/api/certificates/intermediate", async (req, res) => {
       st,
       c,
       days = 3650,
-      asCertificate = false,
       pfxPassword = "",
     } = req.body;
 
@@ -106,7 +104,6 @@ app.post("/api/certificates/intermediate", async (req, res) => {
       st,
       c,
       days,
-      asCertificate,
       pfxPassword,
     });
 
@@ -146,7 +143,6 @@ app.post("/api/certificates/leaf", async (req, res) => {
       st,
       c,
       days = 825,
-      asCertificate = false,
       pfxPassword = "",
     } = req.body;
 
@@ -167,7 +163,6 @@ app.post("/api/certificates/leaf", async (req, res) => {
       st,
       c,
       days,
-      asCertificate,
       pfxPassword,
     });
 
@@ -296,6 +291,49 @@ app.post("/api/certificates/details", async (req, res) => {
   }
 });
 
+// Extract Private Key from Certificate
+app.post("/api/certificates/extract-private-key", async (req, res) => {
+  try {
+    const { name, type, pfxPassword = "" } = req.body;
+
+    if (!name || !type) {
+      return res.status(400).json({
+        error: "Missing required fields",
+        required: ["name", "type"],
+      });
+    }
+
+    if (!["root", "intermediate", "leaf"].includes(type)) {
+      return res.status(400).json({
+        error: "Invalid certificate type",
+        validTypes: ["root", "intermediate", "leaf"],
+      });
+    }
+
+    const certificateName = `cert-${type}-${name}`;
+    const certData = await extractPrivateKeyFromCertificateSecret(
+      certificateName,
+      pfxPassword,
+    );
+
+    res.json({
+      success: true,
+      certificateName,
+      thumbprint: certData.thumbprint,
+      privateKeyLength: certData.privateKeyPem.length,
+      certificateLength: certData.certificatePem.length,
+      privateKey: certData.privateKeyPem,
+      certificate: certData.certificatePem,
+    });
+  } catch (error) {
+    console.error("Error extracting private key:", error);
+    res.status(500).json({
+      error: "Failed to extract private key",
+      message: error instanceof Error ? error.message : "Unknown error",
+    });
+  }
+});
+
 // Error handling middleware
 app.use(
   (
@@ -330,6 +368,7 @@ app.listen(PORT, () => {
   console.log(`  POST /api/certificates/leaf`);
   console.log(`  POST /api/certificates/check`);
   console.log(`  POST /api/certificates/details`);
+  console.log(`  POST /api/certificates/extract-private-key`);
 });
 
 export default app;

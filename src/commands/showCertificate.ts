@@ -1,10 +1,4 @@
 import "dotenv/config";
-import {
-  createSecretClientFromEnv,
-  getPemSecret,
-} from "../services/azureKeyVault.js";
-import { createCertificateClientFromEnv } from "../services/azureCertificates.js";
-import { derCertToPem } from "../services/openssl.js";
 import { extractCertificateDetails } from "../services/certDetails.js";
 
 interface Args {
@@ -17,37 +11,19 @@ async function fetchCertPem(
   name: string,
   type: "root" | "intermediate" | "leaf",
 ): Promise<string | undefined> {
-  const secretClient = createSecretClientFromEnv();
-  // Preferred order: explicit PEM secrets then default names
-  const candidates = [
-    type === "root"
-      ? `cert-pem-root-${name}`
-      : type === "intermediate"
-      ? `cert-pem-intermediate-${name}`
-      : `cert-pem-leaf-${name}`,
-    type === "root"
-      ? `cert-root-${name}`
-      : type === "intermediate"
-      ? `cert-intermediate-${name}`
-      : `cert-leaf-${name}`,
-  ];
-  for (const key of candidates) {
-    const v = await getPemSecret(secretClient, key);
-    if (v && v.includes("-----BEGIN CERTIFICATE-----")) return v;
-  }
-  // Fallback to KV Certificate
-  const certClient = createCertificateClientFromEnv();
-  const certName =
-    type === "root"
-      ? `cert-root-${name}`
-      : type === "intermediate"
-      ? `cert-intermediate-${name}`
-      : `cert-leaf-${name}`;
+  // Fetch from Certificate resource
+  const certName = `cert-${type}-${name}`;
+
   try {
-    const kvCert = await certClient.getCertificate(certName);
-    if (kvCert.cer) return await derCertToPem(kvCert.cer);
-  } catch {}
-  return undefined;
+    const { extractPrivateKeyFromCertificateSecret } = await import(
+      "../services/certificatePrivateKey.js"
+    );
+    const certData = await extractPrivateKeyFromCertificateSecret(certName, "");
+    return certData.certificatePem;
+  } catch (error) {
+    console.error(`Could not fetch certificate ${certName}:`, error);
+    return undefined;
+  }
 }
 
 export async function runShowCertificate(args: Args): Promise<void> {

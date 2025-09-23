@@ -23,7 +23,6 @@ interface Args {
   st?: string;
   c?: string;
   days?: number;
-  asCertificate?: boolean;
   pfxPassword?: string;
 }
 
@@ -45,44 +44,26 @@ export async function runGenerateRoot(args: Args): Promise<void> {
   console.log(`Generated private key: ${privateKeyPem.length} chars`);
   console.log(`Generated certificate: ${certificatePem.length} chars`);
 
-  if (args.asCertificate) {
-    // If a secret called cert-root-{name} already exists (from previous runs),
-    // delete it or pick a different name to avoid collision, because importing
-    // a Key Vault Certificate also creates a Secret with the same name.
-    const certClient = createCertificateClientFromEnv();
-    const pfx = await buildPfx(
-      privateKeyPem,
-      certificatePem,
-      args.pfxPassword ?? "",
-    );
-    await importPfxAsCertificate(
-      certClient,
-      `cert-root-${args.name}`,
-      pfx,
-      args.pfxPassword ?? "",
-    );
-    // Also store the private key and PEM certificate as separate secrets for ease of reuse
-    const secretClient = createSecretClientFromEnv();
-    await setPemSecret(secretClient, `key-root-${args.name}`, privateKeyPem);
-    // Avoid colliding with the managed secret created by the Certificate resource
-    await setPemSecret(
-      secretClient,
-      `cert-pem-root-${args.name}`,
-      certificatePem,
-    );
-    // eslint-disable-next-line no-console
-    console.log(
-      `Imported certificate: cert-root-${args.name} (Key Vault Certificate)`,
-    );
-  } else {
-    const client = createSecretClientFromEnv();
-    await setPemSecret(client, `key-root-${args.name}`, privateKeyPem);
-    await setPemSecret(client, `cert-root-${args.name}`, certificatePem);
-    // eslint-disable-next-line no-console
-    console.log(`Stored secrets:
-  key-root-${args.name}
-  cert-root-${args.name}`);
-  }
+  // Always store as Certificate resource (pure Certificate approach)
+  const certClient = createCertificateClientFromEnv();
+  const pfx = await buildPfx(
+    privateKeyPem,
+    certificatePem,
+    args.pfxPassword ?? "",
+  );
+  await importPfxAsCertificate(
+    certClient,
+    `cert-root-${args.name}`,
+    pfx,
+    args.pfxPassword ?? "",
+  );
+
+  // eslint-disable-next-line no-console
+  console.log(`✅ Stored as Key Vault Certificate: cert-root-${args.name}`);
+  // eslint-disable-next-line no-console
+  console.log(
+    `   📦 Contains: Certificate + Private Key (accessible via Certificate API)`,
+  );
 
   const details = await x509TextFromPem(certificatePem);
   if (details.sha256Fingerprint) {

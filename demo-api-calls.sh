@@ -13,7 +13,7 @@ echo "🌐 OpenSSL + Azure Key Vault API Demo"
 echo "====================================="
 echo ""
 
-echo "1)  Creating Root CA..."
+echo "Creating Root CA Certificate..."
 curl -s -X POST ${BASE_URL}/api/certificates/root \
   -H "Content-Type: application/json" \
   -d "{\"name\": \"${ROOT_CERT_NAME}\", \"cn\": \"API Demo Root CA\"}" | jq .
@@ -25,7 +25,13 @@ curl -s -X POST ${BASE_URL}/api/certificates/details \
   -d "{\"name\": \"${ROOT_CERT_NAME}\", \"type\": \"root\"}" | jq '.certificateDetails | {thumbprintSHA256, subjectKeyIdentifier, authorityKeyIdentifier, subject, issuer, serialNumber}'
 echo ""
 
-echo "2)  Creating Intermediate CA..."
+echo "🔐 Extracting Root Private Key from Certificate Resource:"
+curl -s -X POST ${BASE_URL}/api/certificates/extract-private-key \
+  -H "Content-Type: application/json" \
+  -d "{\"name\": \"${ROOT_CERT_NAME}\", \"type\": \"root\"}" | jq '{certificateName, thumbprint, privateKeyLength, certificateLength}'
+echo ""
+
+echo "Creating Intermediate CA Certificate..."
 curl -s -X POST ${BASE_URL}/api/certificates/intermediate \
   -H "Content-Type: application/json" \
   -d "{\"name\": \"${INTERMEDIATE_CERT_NAME}\", \"parentName\": \"${ROOT_CERT_NAME}\", \"cn\": \"API Demo Intermediate CA\"}" | jq .
@@ -37,13 +43,19 @@ curl -s -X POST ${BASE_URL}/api/certificates/details \
   -d "{\"name\": \"${INTERMEDIATE_CERT_NAME}\", \"type\": \"intermediate\"}" | jq '.certificateDetails | {thumbprintSHA256, subjectKeyIdentifier, authorityKeyIdentifier, subject, issuer, serialNumber}'
 echo ""
 
-echo "⛓️ Verifying Certificate Chain..."
+echo "⛓️ Verifying Intermediate Chain..."
 curl -s -X POST ${BASE_URL}/api/certificates/check \
   -H "Content-Type: application/json" \
-  -d "{\"name\": \"${INTERMEDIATE_CERT_NAME}\", \"type\": \"leaf\", \"parentName\": \"${ROOT_CERT_NAME}\"}" | jq .
+  -d "{\"name\": \"${INTERMEDIATE_CERT_NAME}\", \"type\": \"intermediate\", \"parentName\": \"${ROOT_CERT_NAME}\"}" | jq .
 echo ""
 
-echo "3) Creating Leaf Certificate..."
+echo "🔐 Extracting Intermediate Private Key from Certificate Resource:"
+curl -s -X POST ${BASE_URL}/api/certificates/extract-private-key \
+  -H "Content-Type: application/json" \
+  -d "{\"name\": \"${INTERMEDIATE_CERT_NAME}\", \"type\": \"intermediate\"}" | jq '{certificateName, thumbprint, privateKeyLength, certificateLength}'
+echo ""
+
+echo "Creating Leaf Certificate..."
 curl -s -X POST ${BASE_URL}/api/certificates/leaf \
   -H "Content-Type: application/json" \
   -d "{\"name\": \"${LEAF_CERT_NAME}\", \"parentName\": \"${INTERMEDIATE_CERT_NAME}\", \"cn\": \"app.api-demo.com\"}" | jq .
@@ -55,11 +67,14 @@ curl -s -X POST ${BASE_URL}/api/certificates/details \
   -d "{\"name\": \"${LEAF_CERT_NAME}\", \"type\": \"leaf\"}" | jq '.certificateDetails | {thumbprintSHA256, subjectKeyIdentifier, authorityKeyIdentifier, subject, issuer, serialNumber}'
 echo ""
 
-echo "⛓️ Verifying Certificate Chain..."
+echo "⛓️ Verifying Complete Certificate Chain..."
 curl -s -X POST ${BASE_URL}/api/certificates/check \
   -H "Content-Type: application/json" \
   -d "{\"name\": \"${LEAF_CERT_NAME}\", \"type\": \"leaf\", \"parentName\": \"${INTERMEDIATE_CERT_NAME}\"}" | jq .
 echo ""
 
-echo "====================================="
-echo "Demo complete"
+echo "🔐 Extracting Leaf Private Key from Certificate Resource:"
+curl -s -X POST ${BASE_URL}/api/certificates/extract-private-key \
+  -H "Content-Type: application/json" \
+  -d "{\"name\": \"${LEAF_CERT_NAME}\", \"type\": \"leaf\"}" | jq '{certificateName, thumbprint, privateKeyLength, certificateLength}'
+echo ""

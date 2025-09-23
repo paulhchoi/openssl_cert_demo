@@ -140,18 +140,30 @@ curl -X POST http://localhost:3000/api/certificates/check \
 - `POST /api/certificates/intermediate` - Generate intermediate certificate
 - `POST /api/certificates/leaf` - Generate leaf certificate
 - `POST /api/certificates/check` - Verify certificate chain
+- `POST /api/certificates/details` - Get certificate details
+- `POST /api/certificates/extract-private-key` - Extract private key from
+  Certificate resource
 
 ## What Gets Stored in Azure Key Vault
 
-For each certificate created, the following secrets are stored:
+Each certificate is stored as a **native Azure Key Vault Certificate resource**:
 
-- **Private Key**: `key-{type}-{name}` (PEM format)
-- **Certificate**: `cert-{type}-{name}` (PEM format, base64 encoded)
+- **Certificate Resource**: `cert-{type}-{name}` - Contains both certificate and
+  private key in PFX format
+- **Private Key Access**: Available through Certificate API or extraction
+  endpoints
 
 Example for a root certificate named "demo-root":
 
-- `key-root-demo-root` - RSA private key
-- `cert-root-demo-root` - X.509 certificate
+- `cert-root-demo-root` - Azure Key Vault Certificate resource (includes
+  certificate + private key)
+
+### Private Key Extraction
+
+Private keys can be extracted from Certificate resources using:
+
+- **CLI**: `node dist/index.js extract-private-key --name demo-root --type root`
+- **API**: `POST /api/certificates/extract-private-key`
 
 ## Architecture
 

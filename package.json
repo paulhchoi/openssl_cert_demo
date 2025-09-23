@@ -7,6 +7,7 @@
     "build": "tsc -p tsconfig.json",
     "demo:api": "npm run build && echo '🌐 Starting API demo server...' && node dist/api/server.js",
     "demo:api-calls": "npm run build && echo '🌐 Running API demo calls...' && ./demo-api-calls.sh",
+    "demo:tcu-api-calls": "npm run build && echo '🌐 Running API demo calls...' && ./demo-tcu-api-calls.sh",
     "start": "node dist/index.js",
     "start:api": "node dist/api/server.js",
     "dev": "ts-node-dev --respawn src/index.ts",

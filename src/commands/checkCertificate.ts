@@ -84,8 +84,10 @@ export async function runCheckCertificate(args: Args): Promise<void> {
         const possibleRoots = [
           "demo-root",
           "api-root",
+          "API-ROOT-0925",
           "company-root",
           "test-root",
+          "test-pure-root",
         ];
         for (const rootName of possibleRoots) {
           const rootPem = await fetchCertPem(rootName, "root");

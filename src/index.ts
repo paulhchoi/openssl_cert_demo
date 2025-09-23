@@ -6,6 +6,7 @@ import { runGenerateIntermediate } from "./commands/generateIntermediateCert.js"
 import { runGenerateLeaf } from "./commands/generateLeafCert.js";
 import { runCheckCertificate } from "./commands/checkCertificate.js";
 import { runShowCertificate } from "./commands/showCertificate.js";
+import { runExtractPrivateKey } from "./commands/extractPrivateKey.js";
 
 // Root: generate-root
 yargs(hideBin(process.argv))
@@ -34,17 +35,11 @@ yargs(hideBin(process.argv))
           default: 3650,
           describe: "Validity in days (default 10y)",
         })
-        .option("as-certificate", {
-          alias: "asCertificate",
-          type: "boolean",
-          describe:
-            "Import as a Key Vault Certificate (creates a Certificate resource)",
-        })
         .option("pfx-password", {
           alias: "pfxPassword",
           type: "string",
           describe:
-            "Password to protect the generated PFX when importing as certificate",
+            "Password to protect the generated PFX (default: no password)",
         }),
     async argv => {
       const args: {
@@ -56,7 +51,6 @@ yargs(hideBin(process.argv))
         l?: string;
         st?: string;
         c?: string;
-        asCertificate?: boolean;
         pfxPassword?: string;
       } = {
         name: argv.name as string,
@@ -68,8 +62,6 @@ yargs(hideBin(process.argv))
       if (typeof argv.l === "string") args.l = argv.l;
       if (typeof argv.st === "string") args.st = argv.st;
       if (typeof argv.c === "string") args.c = argv.c;
-      if (typeof argv.asCertificate === "boolean")
-        args.asCertificate = argv.asCertificate;
       if (typeof argv.pfxPassword === "string")
         args.pfxPassword = argv.pfxPassword;
       await runGenerateRoot(args as any);
@@ -107,17 +99,11 @@ yargs(hideBin(process.argv))
           default: 825,
           describe: "Validity in days (default ~27 months)",
         })
-        .option("as-certificate", {
-          alias: "asCertificate",
-          type: "boolean",
-          describe:
-            "Import as a Key Vault Certificate (creates a Certificate resource)",
-        })
         .option("pfx-password", {
           alias: "pfxPassword",
           type: "string",
           describe:
-            "Password to protect the generated PFX when importing as certificate",
+            "Password to protect the generated PFX (default: no password)",
         }),
     async argv => {
       const args: {
@@ -130,7 +116,6 @@ yargs(hideBin(process.argv))
         l?: string;
         st?: string;
         c?: string;
-        asCertificate?: boolean;
         pfxPassword?: string;
       } = {
         name: argv.name as string,
@@ -144,8 +129,6 @@ yargs(hideBin(process.argv))
       if (typeof argv.l === "string") args.l = argv.l;
       if (typeof argv.st === "string") args.st = argv.st;
       if (typeof argv.c === "string") args.c = argv.c;
-      if (typeof argv.asCertificate === "boolean")
-        args.asCertificate = argv.asCertificate;
       if (typeof argv.pfxPassword === "string")
         args.pfxPassword = argv.pfxPassword;
       await runGenerateLeaf(args as any);
@@ -183,17 +166,11 @@ yargs(hideBin(process.argv))
           default: 3650,
           describe: "Validity in days (default 10y)",
         })
-        .option("as-certificate", {
-          alias: "asCertificate",
-          type: "boolean",
-          describe:
-            "Import as a Key Vault Certificate (creates a Certificate resource)",
-        })
         .option("pfx-password", {
           alias: "pfxPassword",
           type: "string",
           describe:
-            "Password to protect the generated PFX when importing as certificate",
+            "Password to protect the generated PFX (default: no password)",
         }),
     async argv => {
       const args: {
@@ -206,7 +183,6 @@ yargs(hideBin(process.argv))
         l?: string;
         st?: string;
         c?: string;
-        asCertificate?: boolean;
         pfxPassword?: string;
       } = {
         name: argv.name as string,
@@ -220,8 +196,6 @@ yargs(hideBin(process.argv))
       if (typeof argv.l === "string") args.l = argv.l;
       if (typeof argv.st === "string") args.st = argv.st;
       if (typeof argv.c === "string") args.c = argv.c;
-      if (typeof argv.asCertificate === "boolean")
-        args.asCertificate = argv.asCertificate;
       if (typeof argv.pfxPassword === "string")
         args.pfxPassword = argv.pfxPassword;
       await runGenerateIntermediate(args as any);
@@ -285,6 +259,40 @@ yargs(hideBin(process.argv))
         name: argv.name as string,
         type: argv.type as any,
         format: (argv.format as any) || "table",
+      });
+    },
+  )
+  .command(
+    "extract-private-key",
+    "Extract private key from Certificate resource",
+    y =>
+      y
+        .option("name", {
+          type: "string",
+          demandOption: true,
+          describe: "Certificate name (without prefix)",
+        })
+        .option("type", {
+          choices: ["root", "intermediate", "leaf"],
+          demandOption: true as true,
+          describe: "Certificate type",
+        })
+        .option("pfx-password", {
+          alias: "pfxPassword",
+          type: "string",
+          describe: "PFX password if certificate was created with one",
+        })
+        .option("format", {
+          choices: ["pem", "json"],
+          default: "pem",
+          describe: "Output format",
+        }),
+    async argv => {
+      await runExtractPrivateKey({
+        name: argv.name as string,
+        type: argv.type as any,
+        pfxPassword: (argv.pfxPassword as string) || "",
+        format: (argv.format as any) || "pem",
       });
     },
   )
