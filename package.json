@@ -4,17 +4,18 @@
   "type": "module",
   "main": "dist/index.js",
   "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "demo:api": "npm run build && echo '🌐 Starting API demo server...' && node dist/api/server.js",
+    "demo:api-calls": "npm run build && echo '🌐 Running API demo calls...' && ./demo-api-calls.sh",
     "start": "node dist/index.js",
     "start:api": "node dist/api/server.js",
     "dev": "ts-node-dev --respawn src/index.ts",
     "dev:api": "ts-node --esm src/api/server.ts",
-    "build": "tsc -p tsconfig.json",
-    "lint": "eslint . --ext .ts",
-    "generate:root": "ts-node src/commands/generateRootCert.ts"
+    "lint": "eslint . --ext .ts"
   },
   "author": "",
   "license": "ISC",
-  "description": "",
+  "description": "Demo application showing OpenSSL certificate generation with Azure Key Vault integration",
   "devDependencies": {
     "@eslint/js": "^9.35.0",
     "@types/chalk": "^0.4.31",

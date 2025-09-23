@@ -40,11 +40,11 @@ export async function setPemSecret(
   pem: string,
 ): Promise<void> {
   try {
-    // store as base64 of the utf8 pem for portability
     const value = Buffer.from(pem, "utf8").toString("base64");
     console.log(
       `Storing secret: ${name} (${value.length} chars, ${pem.length} PEM chars)`,
     );
+
     const result = await client.setSecret(name, value);
     console.log(
       `Successfully stored secret: ${name} (version: ${result.properties.version})`,

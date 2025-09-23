@@ -64,12 +64,41 @@ export async function runCheckCertificate(args: Args): Promise<void> {
   );
 
   if (args.parentName) {
-    // parent could be root or intermediate; try both
+    // Build complete certificate chain for verification
+    const chainPems: string[] = [];
+
+    // Add immediate parent
     const parentPem =
       (await fetchCertPem(args.parentName, "intermediate")) ||
       (await fetchCertPem(args.parentName, "root"));
+
     if (parentPem) {
-      const verify = await verifyCertificateWithCA(certPem, parentPem);
+      chainPems.push(parentPem);
+
+      // If parent is intermediate, also try to find its root
+      const parentType = (await fetchCertPem(args.parentName, "intermediate"))
+        ? "intermediate"
+        : "root";
+      if (parentType === "intermediate") {
+        // Look for common root certificates that might be the parent's parent
+        const possibleRoots = [
+          "demo-root",
+          "api-root",
+          "company-root",
+          "test-root",
+        ];
+        for (const rootName of possibleRoots) {
+          const rootPem = await fetchCertPem(rootName, "root");
+          if (rootPem && !chainPems.includes(rootPem)) {
+            chainPems.push(rootPem);
+            break; // Use first found root
+          }
+        }
+      }
+
+      // Combine all certificates in the chain
+      const caBundlePem = chainPems.join("\n");
+      const verify = await verifyCertificateWithCA(certPem, caBundlePem);
       // eslint-disable-next-line no-console
       console.log(`Chain verification: ${verify.ok ? "OK" : "FAILED"}`);
       if (!verify.ok) {

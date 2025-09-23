@@ -5,8 +5,7 @@ import { runGenerateRoot } from "./commands/generateRootCert.js";
 import { runGenerateIntermediate } from "./commands/generateIntermediateCert.js";
 import { runGenerateLeaf } from "./commands/generateLeafCert.js";
 import { runCheckCertificate } from "./commands/checkCertificate.js";
-import { runVerifyKeyVault } from "./commands/verifyKeyVault.js";
-import { getCertIdentifiersFromVault } from "./services/certIdentifiers.js";
+import { runShowCertificate } from "./commands/showCertificate.js";
 
 // Root: generate-root
 yargs(hideBin(process.argv))
@@ -261,8 +260,8 @@ yargs(hideBin(process.argv))
     },
   )
   .command(
-    "show-identifiers",
-    "Print Subject Key Identifier (SKID) and Authority Key Identifier (AKID)",
+    "show-certificate",
+    "Show detailed certificate information",
     y =>
       y
         .option("name", {
@@ -275,35 +274,17 @@ yargs(hideBin(process.argv))
           choices: ["root", "intermediate", "leaf"],
           demandOption: true as true,
           describe: "Certificate type",
-        }),
-    async argv => {
-      const ids = await getCertIdentifiersFromVault(
-        argv.name as string,
-        argv.type as any,
-      );
-      // eslint-disable-next-line no-console
-      console.log(`SKID: ${ids.subjectKeyIdentifier ?? "<none>"}`);
-      // eslint-disable-next-line no-console
-      console.log(`AKID: ${ids.authorityKeyIdentifier ?? "<none>"}`);
-    },
-  )
-  .command(
-    "verify-keyvault",
-    "Verify what secrets are stored in Azure Key Vault",
-    y =>
-      y
-        .option("name", {
-          type: "string",
-          describe: "Check secrets for a specific name",
         })
-        .option("list-all", {
-          type: "boolean",
-          describe: "List all secrets in the Key Vault",
+        .option("format", {
+          choices: ["table", "json"],
+          default: "table",
+          describe: "Output format",
         }),
     async argv => {
-      await runVerifyKeyVault({
-        name: (argv.name as string) ?? "",
-        listAll: (argv["list-all"] as boolean) ?? false,
+      await runShowCertificate({
+        name: argv.name as string,
+        type: argv.type as any,
+        format: (argv.format as any) || "table",
       });
     },
   )

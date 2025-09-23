@@ -4,7 +4,7 @@ import { runGenerateRoot } from "../commands/generateRootCert.js";
 import { runGenerateIntermediate } from "../commands/generateIntermediateCert.js";
 import { runGenerateLeaf } from "../commands/generateLeafCert.js";
 import { runCheckCertificate } from "../commands/checkCertificate.js";
-import { getCertIdentifiersFromVault } from "../services/certIdentifiers.js";
+import { getCertificateDetailsAsJson } from "../commands/showCertificate.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -53,11 +53,15 @@ app.post("/api/certificates/root", async (req, res) => {
       pfxPassword,
     });
 
+    // Get certificate details
+    const certificateDetails = await getCertificateDetailsAsJson(name, "root");
+
     res.json({
       success: true,
       message: `Root certificate '${name}' generated successfully`,
       name,
       type: "root",
+      certificate: certificateDetails.certificateDetails,
     });
   } catch (error) {
     console.error("Error generating root certificate:", error);
@@ -106,12 +110,19 @@ app.post("/api/certificates/intermediate", async (req, res) => {
       pfxPassword,
     });
 
+    // Get certificate details
+    const certificateDetails = await getCertificateDetailsAsJson(
+      name,
+      "intermediate",
+    );
+
     res.json({
       success: true,
       message: `Intermediate certificate '${name}' generated successfully`,
       name,
       parentName,
       type: "intermediate",
+      certificate: certificateDetails.certificateDetails,
     });
   } catch (error) {
     console.error("Error generating intermediate certificate:", error);
@@ -160,12 +171,16 @@ app.post("/api/certificates/leaf", async (req, res) => {
       pfxPassword,
     });
 
+    // Get certificate details
+    const certificateDetails = await getCertificateDetailsAsJson(name, "leaf");
+
     res.json({
       success: true,
       message: `Leaf certificate '${name}' generated successfully`,
       name,
       parentName,
       type: "leaf",
+      certificate: certificateDetails.certificateDetails,
     });
   } catch (error) {
     console.error("Error generating leaf certificate:", error);
@@ -244,8 +259,8 @@ app.post("/api/certificates/check", async (req, res) => {
   }
 });
 
-// Get Certificate Identifiers
-app.post("/api/certificates/identifiers", async (req, res) => {
+// Get Certificate Details
+app.post("/api/certificates/details", async (req, res) => {
   try {
     const { name, type } = req.body;
 
@@ -263,18 +278,19 @@ app.post("/api/certificates/identifiers", async (req, res) => {
       });
     }
 
-    const identifiers = await getCertIdentifiersFromVault(name, type as any);
+    const certificateDetails = await getCertificateDetailsAsJson(
+      name,
+      type as any,
+    );
 
     res.json({
       success: true,
-      name,
-      type,
-      identifiers,
+      ...certificateDetails,
     });
   } catch (error) {
-    console.error("Error getting certificate identifiers:", error);
+    console.error("Error getting certificate details:", error);
     res.status(500).json({
-      error: "Failed to get certificate identifiers",
+      error: "Failed to get certificate details",
       message: error instanceof Error ? error.message : "Unknown error",
     });
   }
@@ -313,7 +329,7 @@ app.listen(PORT, () => {
   console.log(`  POST /api/certificates/intermediate`);
   console.log(`  POST /api/certificates/leaf`);
   console.log(`  POST /api/certificates/check`);
-  console.log(`  POST /api/certificates/identifiers`);
+  console.log(`  POST /api/certificates/details`);
 });
 
 export default app;
