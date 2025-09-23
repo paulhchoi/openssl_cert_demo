@@ -5,6 +5,7 @@ import { runGenerateRoot } from "./commands/generateRootCert.js";
 import { runGenerateIntermediate } from "./commands/generateIntermediateCert.js";
 import { runGenerateLeaf } from "./commands/generateLeafCert.js";
 import { runCheckCertificate } from "./commands/checkCertificate.js";
+import { runVerifyKeyVault } from "./commands/verifyKeyVault.js";
 import { getCertIdentifiersFromVault } from "./services/certIdentifiers.js";
 
 // Root: generate-root
@@ -284,6 +285,26 @@ yargs(hideBin(process.argv))
       console.log(`SKID: ${ids.subjectKeyIdentifier ?? "<none>"}`);
       // eslint-disable-next-line no-console
       console.log(`AKID: ${ids.authorityKeyIdentifier ?? "<none>"}`);
+    },
+  )
+  .command(
+    "verify-keyvault",
+    "Verify what secrets are stored in Azure Key Vault",
+    y =>
+      y
+        .option("name", {
+          type: "string",
+          describe: "Check secrets for a specific name",
+        })
+        .option("list-all", {
+          type: "boolean",
+          describe: "List all secrets in the Key Vault",
+        }),
+    async argv => {
+      await runVerifyKeyVault({
+        name: (argv.name as string) ?? "",
+        listAll: (argv["list-all"] as boolean) ?? false,
+      });
     },
   )
   .demandCommand(1)

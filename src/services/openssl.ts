@@ -33,8 +33,9 @@ function buildSubject(opts: SubjectOptions): string {
 
 export async function generateSelfSignedRoot(
   subject: SubjectOptions,
-  days: number = 3650,
+  days: number = 365,
 ): Promise<GeneratedCert> {
+  let cmd;
   const workDir = await mkdtemp(join(tmpdir(), "ca-root-"));
   const keyPath = join(workDir, "root.key.pem");
   const certPath = join(workDir, "root.cert.pem");
@@ -44,7 +45,9 @@ export async function generateSelfSignedRoot(
   try {
     const subj = buildSubject(subject);
 
-    await exec(`openssl genrsa -out "${keyPath}" 4096`);
+    cmd = `openssl genrsa -out "${keyPath}" 4096`;
+    console.log(cmd);
+    await exec(cmd);
 
     // v3 CA extensions for a root CA
     const extContent = [
@@ -57,14 +60,14 @@ export async function generateSelfSignedRoot(
     await writeFile(extPath, extContent, "utf8");
 
     // Create CSR
-    await exec(
-      `openssl req -new -key "${keyPath}" -subj "${subj}" -out "${csrPath}"`,
-    );
+    cmd = `openssl req -new -key "${keyPath}" -subj "${subj}" -out "${csrPath}"`;
+    console.log(cmd);
+    await exec(cmd);
 
     // Self-sign CSR with CA extensions
-    await exec(
-      `openssl x509 -req -in "${csrPath}" -signkey "${keyPath}" -sha256 -days ${days} -out "${certPath}" -extfile "${extPath}" -extensions v3_ca`,
-    );
+    cmd = `openssl x509 -req -in "${csrPath}" -signkey "${keyPath}" -sha256 -days ${days} -out "${certPath}" -extfile "${extPath}" -extensions v3_ca`;
+    console.log(cmd);
+    await exec(cmd);
 
     const [privateKeyPem, certificatePem] = await Promise.all([
       readFile(keyPath, "utf8"),

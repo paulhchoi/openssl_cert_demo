@@ -39,9 +39,20 @@ export async function setPemSecret(
   name: string,
   pem: string,
 ): Promise<void> {
-  // store as base64 of the utf8 pem for portability
-  const value = Buffer.from(pem, "utf8").toString("base64");
-  await client.setSecret(name, value);
+  try {
+    // store as base64 of the utf8 pem for portability
+    const value = Buffer.from(pem, "utf8").toString("base64");
+    console.log(
+      `Storing secret: ${name} (${value.length} chars, ${pem.length} PEM chars)`,
+    );
+    const result = await client.setSecret(name, value);
+    console.log(
+      `Successfully stored secret: ${name} (version: ${result.properties.version})`,
+    );
+  } catch (error) {
+    console.error(`Failed to store secret ${name}:`, error);
+    throw error;
+  }
 }
 
 export async function getPemSecret(
@@ -58,4 +69,19 @@ export async function getPemSecret(
       return undefined;
     throw err;
   }
+}
+
+export async function listSecrets(
+  client: SecretClient,
+  namePattern?: string,
+): Promise<string[]> {
+  const secrets: string[] = [];
+  for await (const secretProperties of client.listPropertiesOfSecrets()) {
+    if (secretProperties.name) {
+      if (!namePattern || secretProperties.name.includes(namePattern)) {
+        secrets.push(secretProperties.name);
+      }
+    }
+  }
+  return secrets;
 }

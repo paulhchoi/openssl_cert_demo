@@ -94,6 +94,13 @@ export async function runGenerateIntermediate(args: Args): Promise<void> {
     args.days ?? 3650,
   );
 
+  console.log(
+    `Generated intermediate private key: ${privateKeyPem.length} chars`,
+  );
+  console.log(
+    `Generated intermediate certificate: ${certificatePem.length} chars`,
+  );
+
   if (args.asCertificate) {
     const certClient = createCertificateClientFromEnv();
     const pfx = await buildPfx(

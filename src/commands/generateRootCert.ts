@@ -39,8 +39,11 @@ export async function runGenerateRoot(args: Args): Promise<void> {
 
   const { privateKeyPem, certificatePem } = await generateSelfSignedRoot(
     subject,
-    args.days ?? 3650,
+    args.days ?? 365,
   );
+
+  console.log(`Generated private key: ${privateKeyPem.length} chars`);
+  console.log(`Generated certificate: ${certificatePem.length} chars`);
 
   if (args.asCertificate) {
     // If a secret called cert-root-{name} already exists (from previous runs),
